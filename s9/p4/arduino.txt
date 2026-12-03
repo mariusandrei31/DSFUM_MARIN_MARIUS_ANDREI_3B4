@@ -1,0 +1,61 @@
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <Adafruit_GFX.h>
+#include "Arduino_ST7789.h"
+#include <SPI.h>
+#define TFT_MOSI 23
+#define TFT_SCLK 18
+#define TFT_DC 2
+#define TFT_RST 4
+#define TFT_CS 0
+const char* ssid = "NUME_WIFI";
+const char* password = "PAROLA_WIFI";
+const char* serverUrl = "http://ADRESA_SERVER/control.php?read=1";
+Arduino_ST7789 tft = Arduino_ST7789(TFT_DC, TFT_RST, TFT_MOSI, TFT_SCLK, TFT_CS);
+String lastValue = "";
+
+void showColor(uint16_t color, const char* message) {
+  tft.fillScreen(color);
+  tft.setCursor(30, 100);
+  tft.setTextColor(BLACK);
+  tft.setTextSize(3);
+  tft.println(message);
+}
+
+void setup() {
+  Serial.begin(115200);
+  tft.init(240, 240);
+  tft.setRotation(-1);
+  showColor(WHITE, "START");
+  WiFi.begin(ssid, password);
+  Serial.print("Conectare la WiFi");
+  while (WiFi.status() != WL_CONNECTED) { delay(500); Serial.print("."); }
+  Serial.println();
+  Serial.println("Conectat la WiFi!");
+  Serial.println(WiFi.localIP());
+}
+
+void loop() {
+  if (WiFi.status() == WL_CONNECTED) {
+    HTTPClient http;
+    http.begin(serverUrl);
+    int httpCode = http.GET();
+    if (httpCode == HTTP_CODE_OK) {
+      String value = http.getString();
+      value.trim();
+      value.toLowerCase();
+      Serial.print("Valoare primita: "); Serial.println(value);
+      if (value != lastValue) {
+        if (value == "red") { showColor(RED, "ROSU"); lastValue = value; }
+        else if (value == "green") { showColor(GREEN, "VERDE"); lastValue = value; }
+        else if (value == "off") { showColor(WHITE, "OFF"); lastValue = value; }
+      }
+    } else {
+      Serial.print("Eroare HTTP: "); Serial.println(httpCode);
+    }
+    http.end();
+  } else {
+    Serial.println("WiFi deconectat!");
+  }
+  delay(5000);
+}

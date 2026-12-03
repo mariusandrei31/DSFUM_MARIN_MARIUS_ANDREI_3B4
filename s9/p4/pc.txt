@@ -1,0 +1,33 @@
+<?php
+$file = __DIR__ . "/state.txt";
+if (isset($_GET["read"])) {
+    header("Content-Type: text/plain; charset=UTF-8");
+    echo file_exists($file) ? trim(file_get_contents($file)) : "off";
+    exit;
+}
+if (isset($_GET["value"])) {
+    $value = strtolower($_GET["value"]);
+    if ($value === "red" || $value === "green") {
+        file_put_contents($file, $value, LOCK_EX);
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control ESP32</title>
+<style>
+body{font-family:Arial,sans-serif;text-align:center;padding:40px;background:#eee}
+button{padding:20px 40px;margin:15px;border:0;color:white;font-size:20px;border-radius:10px;cursor:pointer}
+.red{background:red}.green{background:green}
+</style>
+</head>
+<body>
+<h1>Control ESP32</h1>
+<p>Alege culoarea ecranului:</p>
+<a href="?value=red"><button class="red">ROSU</button></a>
+<a href="?value=green"><button class="green">VERDE</button></a>
+</body>
+</html>

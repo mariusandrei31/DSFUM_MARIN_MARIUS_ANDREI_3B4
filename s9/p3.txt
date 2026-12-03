@@ -1,0 +1,73 @@
+#include <WiFi.h>
+#include <WiFiClient.h>
+#include <WiFiAP.h>
+#include <Adafruit_GFX.h>
+#include "Arduino_ST7789.h"
+#include <SPI.h>
+#define TFT_MOSI 23
+#define TFT_SCLK 18
+#define TFT_DC 2
+#define TFT_RST 4
+#define TFT_CS 0
+const char* ssid = "ESP32_Control";
+const char* password = "12345678";
+WiFiServer server(80);
+Arduino_ST7789 tft = Arduino_ST7789(TFT_DC, TFT_RST, TFT_MOSI, TFT_SCLK, TFT_CS);
+
+void showColor(uint16_t color, const char* name) {
+  tft.fillScreen(color);
+  tft.setCursor(30, 100);
+  tft.setTextColor(BLACK);
+  tft.setTextSize(3);
+  tft.println(name);
+}
+
+void sendPage(WiFiClient& c) {
+  c.println("HTTP/1.1 200 OK");
+  c.println("Content-Type: text/html; charset=UTF-8");
+  c.println("Connection: close");
+  c.println();
+  c.println("<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>");
+  c.println("<title>Control ESP32</title></head><body style='text-align:center;font-family:Arial'>");
+  c.println("<h1>Control ecran ESP32</h1>");
+  c.println("<p><a href='/RED'><button style='background:red;color:white;padding:20px;font-size:20px'>ROSU</button></a></p>");
+  c.println("<p><a href='/GREEN'><button style='background:green;color:white;padding:20px;font-size:20px'>VERDE</button></a></p>");
+  c.println("</body></html>");
+}
+
+void setup() {
+  Serial.begin(115200);
+  tft.init(240, 240);
+  tft.setRotation(-1);
+  showColor(WHITE, "ESP32");
+  if (!WiFi.softAP(ssid, password)) {
+    Serial.println("Eroare la crearea retelei!");
+    while (true) delay(1000);
+  }
+  Serial.print("Nume retea: "); Serial.println(ssid);
+  Serial.print("Parola: "); Serial.println(password);
+  Serial.print("IP Access Point: "); Serial.println(WiFi.softAPIP());
+  server.begin();
+}
+
+void loop() {
+  WiFiClient client = server.available();
+  if (!client) return;
+  client.setTimeout(1500);
+  String request = client.readStringUntil('\\n');
+  request.trim();
+  while (client.connected()) {
+    String line = client.readStringUntil('\\n');
+    if (line == "\\r" || line.length() == 0) break;
+  }
+  if (request.indexOf("GET /RED ") >= 0) {
+    showColor(RED, "ROSU");
+    Serial.println("Ecran rosu");
+  } else if (request.indexOf("GET /GREEN ") >= 0) {
+    showColor(GREEN, "VERDE");
+    Serial.println("Ecran verde");
+  }
+  sendPage(client);
+  delay(1);
+  client.stop();
+}

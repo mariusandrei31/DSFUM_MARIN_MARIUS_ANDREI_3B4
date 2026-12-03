@@ -1,0 +1,71 @@
+#include <WiFi.h>
+const char* ssid = "NUME_WIFI";
+const char* password = "PAROLA_WIFI";
+WiFiServer server(80);
+
+void sendCSS(WiFiClient& c) {
+  c.println("HTTP/1.1 200 OK");
+  c.println("Content-Type: text/css");
+  c.println("Connection: close");
+  c.println();
+  c.println("body{font-family:Arial;text-align:center;background:#eee;padding:40px}");
+  c.println(".container{background:white;margin:auto;padding:30px;max-width:420px;border-radius:15px}");
+  c.println("a{display:inline-block;padding:12px 25px;margin:10px;color:white;background:#1976d2;text-decoration:none;border-radius:8px}");
+  c.println("a:hover{background:#0d47a1}");
+}
+
+void sendPage(WiFiClient& c, String title, String message) {
+  c.println("HTTP/1.1 200 OK");
+  c.println("Content-Type: text/html; charset=UTF-8");
+  c.println("Connection: close");
+  c.println();
+  c.println("<!DOCTYPE html><html><head><meta charset='UTF-8'>");
+  c.println("<meta name='viewport' content='width=device-width,initial-scale=1'>");
+  c.println("<title>ESP32 Web Server</title><link rel='stylesheet' href='/style.css'>");
+  c.println("</head><body><div class='container'><h1>ESP32 Web Server</h1>");
+  c.print("<h2>"); c.print(title); c.println("</h2><p>");
+  c.print(message); c.println("</p><a href='/H'>HIGH</a><a href='/L'>LOW</a>");
+  c.println("</div></body></html>");
+}
+
+void setup() {
+  Serial.begin(115200);
+  WiFi.begin(ssid, password);
+  Serial.print("Conectare la WiFi");
+  while (WiFi.status() != WL_CONNECTED) { delay(500); Serial.print("."); }
+  Serial.println();
+  Serial.print("Adresa IP: "); Serial.println(WiFi.localIP());
+  server.begin();
+}
+
+void loop() {
+  WiFiClient client = server.available();
+  if (!client) return;
+  client.setTimeout(1500);
+  String request = client.readStringUntil('\\n');
+  request.trim();
+  Serial.print("Cerere HTTP: "); Serial.println(request);
+  String url = "/";
+  int a = request.indexOf(' ');
+  int b = request.indexOf(' ', a + 1);
+  if (a >= 0 && b > a) url = request.substring(a + 1, b);
+  int q = url.indexOf('?');
+  if (q >= 0) url = url.substring(0, q);
+  while (client.connected()) {
+    String line = client.readStringUntil('\\n');
+    if (line == "\\r" || line.length() == 0) break;
+  }
+  if (url == "/style.css") sendCSS(client);
+  else if (url == "/H") sendPage(client, "HIGH", "Ai accesat pagina HIGH.");
+  else if (url == "/L") sendPage(client, "LOW", "Ai accesat pagina LOW.");
+  else if (url == "/") sendPage(client, "Pagina principala", "Selecteaza una dintre optiuni.");
+  else {
+    client.println("HTTP/1.1 404 Not Found");
+    client.println("Content-Type: text/plain; charset=UTF-8");
+    client.println("Connection: close");
+    client.println();
+    client.println("Pagina nu exista.");
+  }
+  delay(1);
+  client.stop();
+}
